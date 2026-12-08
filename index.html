@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini-Spiele</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #10131d;
+      --panel: #1b2030;
+      --panel-light: #252c40;
+      --text: #f3f5fb;
+      --muted: #a7afc3;
+      --accent: #8b7cff;
+      --green: #55b88a;
+      --yellow: #d3a943;
+      --red: #e56c7a;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(ellipse at top, #252344 0%, transparent 55%),
+        var(--background);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input {
+      font: inherit;
+    }
+
+    button {
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .app {
+      width: min(100%, 760px);
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      margin: 0;
+      font-size: clamp(1.4rem, 5vw, 2rem);
+      letter-spacing: -0.04em;
+    }
+
+    .screen {
+      display: none;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    .card {
+      background: color-mix(in srgb, var(--panel) 94%, transparent);
+      border: 1px solid #ffffff14;
+      border-radius: 22px;
+      padding: clamp(20px, 5vw, 36px);
+      box-shadow: 0 20px 70px #00000030;
+    }
+
+    .intro {
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.6;
+    }
+
+    .game-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+    }
+
+    .game-card {
+      text-align: left;
+      background: var(--panel-light);
+      border: 1px solid #ffffff14;
+      border-radius: 16px;
+      padding: 20px;
+      transition: transform 150ms ease, border-color 150ms ease;
+    }
+
+    .game-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+    }
+
+    .game-icon {
+      display: block;
+      font-size: 2rem;
+      margin-bottom: 12px;
+    }
+
+    .game-card strong {
+      display: block;
+      font-size: 1.1rem;
+    }
+
+    .game-card span:last-child {
+      display: block;
+      color: var(--muted);
+      margin-top: 6px;
+      font-size: 0.92rem;
+    }
+
+    .button {
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      padding: 10px 16px;
+      font-weight: 700;
+    }
+
+    .button:hover {
+      filter: brightness(1.12);
+    }
+
+    .button.secondary {
+      background: var(--panel-light);
+      border: 1px solid #ffffff1a;
+    }
+
+    .game-heading {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .game-heading h2 {
+      margin: 0;
+      font-size: 1.8rem;
+    }
+
+    .game-heading p {
+      color: var(--muted);
+      margin: 7px 0 0;
+    }
+
+    .status {
+      min-height: 28px;
+      text-align: center;
+      margin: 16px 0;
+      font-weight: 650;
+    }
+
+    /* Sudoku */
+    .sudoku-grid {
+      width: min(100%, 450px);
+      aspect-ratio: 1;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      border: 2px solid #d6daea;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .sudoku-cell {
+      width: 100%;
+      min-width: 0;
+      text-align: center;
+      border: 0;
+      border-right: 1px solid #596078;
+      border-bottom: 1px solid #596078;
+      border-radius: 0;
+      outline: none;
+      background: #202638;
+      color: var(--text);
+      font-size: clamp(0.85rem, 4vw, 1.35rem);
+      padding: 0;
+    }
+
+    .sudoku-cell:focus {
+      background: #39365d;
+    }
+
+    .sudoku-cell.given {
+      background: #30374b;
+      color: #c2c9dc;
+      font-weight: 800;
+    }
+
+    .sudoku-cell:nth-child(3n) {
+      border-right: 2px solid #d6daea;
+    }
+
+    .sudoku-cell:nth-child(9n) {
+      border-right: 0;
+    }
+
+    .sudoku-cell:nth-child(n+19):nth-child(-n+27),
+    .sudoku-cell:nth-child(n+46):nth-child(-n+54) {
+      border-bottom: 2px solid #d6daea;
+    }
+
+    .sudoku-cell:nth-child(n+73) {
+      border-bottom: 0;
+    }
+
+    .sudoku-controls {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+
+    /* Wordle */
+    .wordle-board {
+      width: min(100%, 310px);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+      margin: 0 auto;
+    }
+
+    .word-cell {
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border: 2px solid #454c60;
+      border-radius: 7px;
+      font-size: clamp(1.2rem, 7vw, 1.7rem);
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .word-cell.correct {
+      background: var(--green);
+      border-color: var(--green);
+    }
+
+    .word-cell.present {
+      background: var(--yellow);
+      border-color: var(--yellow);
+    }
+
+    .word-cell.absent {
+      background: #454c60;
+      border-color: #454c60;
+    }
+
+    .wordle-keyboard {
+      display: grid;
+      gap: 6px;
+      margin: 22px auto 0;
+      max-width: 500px;
+    }
+
+    .keyboard-row {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .key {
+      min-width: 30px;
+      height: 42px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 6px;
+      background: #555d72;
+      font-weight: 700;
+    }
+
+    .key.wide {
+      min-width: 58px;
+      font-size: 0.82rem;
+    }
+
+    .key.correct {
+      background: var(--green);
+    }
+
+    .key.present {
+      background: var(--yellow);
+    }
+
+    .key.absent {
+      background: #303646;
+      color: #abb2c4;
+    }
+
+    /* Tic-Tac-Toe */
+    .tic-board {
+      width: min(100%, 330px);
+      aspect-ratio: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 0 auto;
+    }
+
+    .tic-cell {
+      border: 1px solid #ffffff18;
+      border-radius: 16px;
+      background: var(--panel-light);
+      font-size: clamp(3rem, 15vw, 5.5rem);
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .tic-cell:hover:empty {
+      background: #333a51;
+    }
+
+    .tic-cell.x {
+      color: #9c8cff;
+    }
+
+    .tic-cell.o {
+      color: #62cba0;
+    }
+
+    .footer-note {
+      color: var(--muted);
+      text-align: center;
+      font-size: 0.88rem;
+      margin-top: 18px;
+    }
+
+    @media (max-width: 430px) {
+      body {
+        padding: 14px;
+      }
+
+      .card {
+        padding: 18px 14px;
+      }
+
+      .key {
+        min-width: 25px;
+        height: 40px;
+        padding: 0 5px;
+        font-size: 0.85rem;
+      }
+
+      .key.wide {
+        min-width: 48px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="topbar">
+      <h1 class="brand">🎮 Mini-Spiele</h1>
+      <button class="button secondary" id="menuButton" hidden>Hauptmenü</button>
+    </div>
+
+    <section class="screen active" id="menuScreen">
+      <div class="card">
+        <h2>Worauf hast du Lust?</h2>
+        <p class="intro">Wähle ein Spiel aus. Alle Spiele laufen direkt in deinem Browser.</p>
+
+        <div class="game-list">
+          <button class="game-card" data-game="sudoku">
+            <span class="game-icon">🔢</span>
+            <strong>Sudoku</strong>
+            <span>Fülle das 9×9-Feld mit den Zahlen 1 bis 9.</span>
+          </button>
+
+          <button class="game-card" data-game="wordle">
+            <span class="game-icon">🔤</span>
+            <strong>Wordle</strong>
+            <span>Errate das geheime Wort in sechs Versuchen.</span>
+          </button>
+
+          <button class="game-card" data-game="tic">
+            <span class="game-icon">❌⭕</span>
+            <strong>Tic-Tac-Toe</strong>
+            <span>Spielt zu zweit abwechselnd auf einem Gerät.</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="sudokuScreen">
+      <div class="card">
+        <div class="game-heading">
+          <h2>Sudoku</h2>
+          <p>Jede Zeile, Spalte und jedes 3×3-Feld braucht die Zahlen 1–9.</p>
+        </div>
+        <div class="sudoku-grid" id="sudokuGrid" aria-label="Sudoku-Raster"></div>
+        <div class="status" id="sudokuStatus" aria-live="polite"></div>
+        <div class="sudoku-controls">
+          <button class="button" id="checkSudoku">Lösung prüfen</button>
+          <button class="button secondary" id="clearSudoku">Eingaben löschen</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="wordleScreen">
+      <div class="card">
+        <div class="game-heading">
+          <h2>Wordle</h2>
+          <p>Errate das fünfstellige Wort. Grün = richtiger Platz, Gelb = anderer Platz.</p>
+        </div>
+        <div class="wordle-board" id="wordleBoard" aria-label="Wordle-Spielbrett"></div>
+        <div class="status" id="wordleStatus" aria-live="polite"></div>
+        <div class="wordle-keyboard" id="wordleKeyboard"></div>
+        <div class="sudoku-controls">
+          <button class="button secondary" id="newWordle">Neues Wort</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="ticScreen">
+      <div class="card">
+        <div class="game-heading">
+          <h2>Tic-Tac-Toe</h2>
+          <p>Lokaler Multiplayer: Zwei Personen spielen abwechselnd an einem Gerät.</p>
+        </div>
+        <div class="status" id="ticStatus" aria-live="polite">Spieler X ist dran</div>
+        <div class="tic-board" id="ticBoard" aria-label="Tic-Tac-Toe-Spielfeld"></div>
+        <div class="sudoku-controls">
+          <button class="button secondary" id="resetTic">Neues Spiel</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer-note">Viel Spaß beim Spielen! ✨</p>
+  </main>
+
+  <script>
+    const menuButton = document.getElementById("menuButton");
+    const screens = document.querySelectorAll(".screen");
+
+    function showScreen(name) {
+      screens.forEach(screen => screen.classList.remove("active"));
+      document.getElementById(name + "Screen").classList.add("active");
+      menuButton.hidden = name === "menu";
+    }
+
+    document.querySelectorAll(".game-card").forEach(button => {
+      button.addEventListener("click", () => showScreen(button.dataset.game));
+    });
+
+    menuButton.addEventListener("click", () => showScreen("menu"));
+
+    // Sudoku
+    const sudokuPuzzle = [
+      "530070000",
+      "600195000",
+      "098000060",
+      "800060003",
+      "400803001",
+      "700020006",
+      "060000280",
+      "000419005",
+      "000080079"
+    ];
+
+    const sudokuSolution = [
+      "534678912",
+      "672195348",
+      "198342567",
+      "859761423",
+      "426853791",
+      "713924856",
+      "961537284",
+      "287419635",
+      "345286179"
+    ];
+
+    const sudokuGrid = document.getElementById("sudokuGrid");
+
+    function buildSudoku() {
+      sudokuGrid.innerHTML = "";
+
+      sudokuPuzzle.forEach((row, rowIndex) => {
+        [...row].forEach((value, colIndex) => {
+          const input = document.createElement("input");
+          input.className = "sudoku-cell";
+          input.type = "text";
+          input.inputMode = "numeric";
+          input.maxLength = 1;
+          input.setAttribute("aria-label", `Zeile ${rowIndex + 1}, Spalte ${colIndex + 1}`);
+
+          if (value !== "0") {
+            input.value = value;
+            input.readOnly = true;
+            input.classList.add("given");
+          } else {
+            input.addEventListener("input", () => {
+              input.value = input.value.replace(/[^1-9]/g, "").slice(0, 1);
+              document.getElementById("sudokuStatus").textContent = "";
+            });
+          }
+
+          sudokuGrid.appendChild(input);
+        });
+      });
+    }
+
+    buildSudoku();
+
+    document.getElementById("checkSudoku").addEventListener("click", () => {
+      const cells = [...sudokuGrid.querySelectorAll("input")];
+      let complete = true;
+      let correct = true;
+
+      cells.forEach((cell, index) => {
+        const row = Math.floor(index / 9);
+        const col = index % 9;
+        if (cell.value === "") complete = false;
+        if (cell.value !== sudokuSolution[row][col]) correct = false;
+      });
+
+      const status = document.getElementById("sudokuStatus");
+
+      if (!complete) {
+        status.textContent = "Fülle zuerst alle leeren Felder aus.";
+        status.style.color = "var(--yellow)";
+      } else if (correct) {
+        status.textContent = "Richtig gelöst! 🎉";
+        status.style.color = "var(--green)";
+      } else {
+        status.textContent = "Noch nicht ganz richtig – prüfe deine Zahlen.";
+        status.style.color = "var(--red)";
+      }
+    });
+
+    document.getElementById("clearSudoku").addEventListener("click", () => {
+      sudokuGrid.querySelectorAll("input:not([readonly])").forEach(input => {
+        input.value = "";
+      });
+      const status = document.getElementById("sudokuStatus");
+      status.textContent = "";
+    });
+
+    // Wordle
+    const words = [
+      "BLUME", "KREIS", "LAMPE", "WOLKE", "TAFEL",
+      "FISCH", "STERN", "APFEL", "KATZE", "MAUER",
+      "VOGEL", "BIRNE", "WASSER", "KERZE", "SALAT"
+    ];
+
+    const keyboardRows = ["QWERTZUIOP", "ASDFGHJKL", "YXCVBNM"];
+    let answer = "";
+    let guesses = [];
+    let currentGuess = "";
+    let wordleOver = false;
+    const keyboardStates = {};
+
+    function startWordle() {
+      answer = words[Math.floor(Math.random() * words.length)];
+      guesses = [];
+      currentGuess = "";
+      wordleOver = false;
+
+      for (const key in keyboardStates) delete keyboardStates[key];
+
+      document.getElementById("wordleStatus").textContent = "";
+      drawWordle();
+      drawKeyboard();
+    }
+
+    function drawWordle() {
+      const board = document.getElementById("wordleBoard");
+      board.innerHTML = "";
+
+      for (let row = 0; row < 6; row++) {
+        const submitted = guesses[row];
+        for (let col = 0; col < 5; col++) {
+          const cell = document.createElement("div");
+          cell.className = "word-cell";
+
+          if (submitted) {
+            cell.textContent = submitted.word[col];
+            cell.classList.add(submitted.result[col]);
+          } else if (row === guesses.length) {
+            cell.textContent = currentGuess[col] || "";
+          }
+
+          board.appendChild(cell);
+        }
+      }
+    }
+
+    function drawKeyboard() {
+      const keyboard = document.getElementById("wordleKeyboard");
+      keyboard.innerHTML = "";
+
+      keyboardRows.forEach((row, rowIndex) => {
+        const rowElement = document.createElement("div");
+        rowElement.className = "keyboard-row";
+
+        if (rowIndex === 2) {
+          const enter = makeKey("ENTER", "wide");
+          enter.addEventListener("click", submitGuess);
+          rowElement.appendChild(enter);
+        }
+
+        [...row].forEach(letter => {
+          const key = makeKey(letter, keyboardStates[letter] || "");
+          key.addEventListener("click", () => addLetter(letter));
+          rowElement.appendChild(key);
+        });
+
+        if (rowIndex === 2) {
+          const backspace = makeKey("⌫", "wide");
+          backspace.addEventListener("click", removeLetter);
+          rowElement.appendChild(backspace);
+        }
+
+        keyboard.appendChild(rowElement);
+      });
+    }
+
+    function makeKey(label, extraClass) {
+      const key = document.createElement("button");
+      key.type = "button";
+      key.className = `key ${extraClass}`;
+      key.textContent = label;
+      return key;
+    }
+
+    function addLetter(letter) {
+      if (wordleOver || currentGuess.length >= 5) return;
+      currentGuess += letter;
+      drawWordle();
+    }
+
+    function removeLetter() {
+      if (wordleOver) return;
+      currentGuess = currentGuess.slice(0, -1);
+      drawWordle();
+    }
+
+    function submitGuess() {
+      if (wordleOver) return;
+
+      const status = document.getElementById("wordleStatus");
+      if (currentGuess.length !== 5) {
+        status.textContent = "Das Wort muss fünf Buchstaben haben.";
+        status.style.color = "var(--yellow)";
+        return;
+      }
+
+      const result = Array(5).fill("absent");
+      const remaining = answer.split("");
+
+      // Erst exakte Treffer markieren, danach Treffer an anderer Stelle.
+      for (let i = 0; i < 5; i++) {
+        if (currentGuess[i] === answer[i]) {
+          result[i] = "correct";
+          remaining[i] = null;
+        }
+      }
+
+      for (let i = 0; i < 5; i++) {
+        if (result[i] === "correct") continue;
+        const matchIndex = remaining.indexOf(currentGuess[i]);
+        if (matchIndex !== -1) {
+          result[i] = "present";
+          remaining[matchIndex] = null;
+        }
+      }
+
+      guesses.push({ word: currentGuess, result });
+      currentGuess = "";
+
+      guesses[guesses.length - 1].word.split("").forEach((letter, index) => {
+        const state = result[index];
+        const oldState = keyboardStates[letter];
+        if (state === "correct" || (state === "present" && oldState !== "correct")) {
+          keyboardStates[letter] = state;
+        } else if (!oldState) {
+          keyboardStates[letter] = state;
+        }
+      });
+
+      if (result.every(state => state === "correct")) {
+        wordleOver = true;
+        status.textContent = "Super, du hast das Wort erraten! 🎉";
+        status.style.color = "var(--green)";
+      } else if (guesses.length === 6) {
+        wordleOver = true;
+        status.textContent = `Leider vorbei – das Wort war ${answer}.`;
+        status.style.color = "var(--red)";
+      } else {
+        status.textContent = "";
+      }
+
+      drawWordle();
+      drawKeyboard();
+    }
+
+    document.getElementById("newWordle").addEventListener("click", startWordle);
+
+    document.addEventListener("keydown", event => {
+      if (!document.getElementById("wordleScreen").classList.contains("active")) return;
+
+      if (event.key === "Enter") {
+        submitGuess();
+      } else if (event.key === "Backspace") {
+        removeLetter();
+      } else if (/^[a-zA-Z]$/.test(event.key)) {
+        addLetter(event.key.toUpperCase());
+      }
+    });
+
+    startWordle();
+
+    // Tic-Tac-Toe
+    const ticBoardElement = document.getElementById("ticBoard");
+    let ticBoard = Array(9).fill("");
+    let currentPlayer = "X";
+    let ticOver = false;
+
+    const winningLines = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+
+    function drawTicBoard() {
+      ticBoardElement.innerHTML = "";
+
+      ticBoard.forEach((value, index) => {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = `tic-cell ${value.toLowerCase()}`;
+        cell.textContent = value;
+        cell.setAttribute("aria-label", `Feld ${index + 1}${value ? ": " + value : ""}`);
+        cell.addEventListener("click", () => playTic(index));
+        ticBoardElement.appendChild(cell);
+      });
+    }
+
+    function playTic(index) {
+      if (ticOver || ticBoard[index]) return;
+
+      ticBoard[index] = currentPlayer;
+      const winningLine = winningLines.find(line =>
+        line.every(cellIndex => ticBoard[cellIndex] === currentPlayer)
+      );
+
+      const status = document.getElementById("ticStatus");
+
+      if (winningLine) {
+        ticOver = true;
+        status.textContent = `Spieler ${currentPlayer} gewinnt! 🎉`;
+      } else if (ticBoard.every(Boolean)) {
+        ticOver = true;
+        status.textContent = "Unentschieden!";
+      } else {
+        currentPlayer = currentPlayer === "X" ? "O" : "X";
+        status.textContent = `Spieler ${currentPlayer} ist dran`;
+      }
+
+      drawTicBoard();
+    }
+
+    function resetTic() {
+      ticBoard = Array(9).fill("");
+      currentPlayer = "X";
+      ticOver = false;
+      document.getElementById("ticStatus").textContent = "Spieler X ist dran";
+      drawTicBoard();
+    }
+
+    document.getElementById("resetTic").addEventListener("click", resetTic);
+    resetTic();
+  </script>
+</body>
+</html>
